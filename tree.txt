@@ -1,0 +1,82 @@
+│   .gitignore
+│   main.py
+│   requirements.txt
+│
+│
+├───core
+│   │   app_state.py
+│   │   binance_client.py
+│   │   candle_patterns.py
+│   │   chat_id_lookup_worker.py
+│   │   config_manager.py
+│   │   connection_worker.py
+│   │   feature_engineering.py
+│   │   historical_data_downloader.py
+│   │   historical_download_worker.py
+│   │   market_data_client.py
+│   │   market_data_store.py
+│   │   market_workers.py
+│   │   model_prediction_worker.py
+│   │   model_store.py
+│   │   model_training.py
+│   │   model_training_worker.py
+│   │   notification_service.py
+│   │   notification_worker.py
+│   │   pattern_backtester.py
+│   │   pattern_statistics_store.py
+│   │   portfolio_history.py
+│   │   portfolio_worker.py
+│   │   preferences_manager.py
+│   │   rate_limiter.py
+│   │   technical_indicators.py
+│   │   telegram_notifier.py
+│   │   watchlist_manager.py
+│
+├───resources
+│   └───icons
+│           alerts.svg
+│           analysis.svg
+│           backtesting.svg
+│           collapse.svg
+│           dashboard.svg
+│           database.svg
+│           logo.svg
+│           markets.svg
+│           models.svg
+│           portfolio.svg
+│           settings.svg
+│           strategies.svg
+│
+├───styles
+│   └   theme.py
+│
+└───ui
+    │   icon_utils.py
+    │   main_window.py
+    │   sidebar.py
+    │   status_bar.py
+    │
+    ├───dialogs
+    │   └   api_keys_dialog.py
+    │
+    ├───pages
+    │   │   alerts_page.py
+    │   │   analysis_page.py
+    │   │   backtesting_page.py
+    │   │   base_page.py
+    │   │   dashboard_page.py
+    │   │   historical_data_page.py
+    │   │   markets_page.py
+    │   │   models_page.py
+    │   │   portfolio_page.py
+    │   │   settings_page.py
+    │   └   strategies_page.py
+    │
+    └───widgets
+         │   candlestick_chart_widget.py
+         │   movers_table_widget.py
+         │   pie_chart_widget.py
+         │   portfolio_history_widget.py
+         │   prediction_chart_widget.py
+         └   watchlist_widget.py
+
