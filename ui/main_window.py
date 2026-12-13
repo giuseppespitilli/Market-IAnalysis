@@ -1,42 +1,13 @@
 """
 main_window.py
----------------
-Finestra principale dell'applicazione. Assembla:
-
-  - Sidebar (sinistra)             -> ui/sidebar.py
-  - Stack delle pagine (centro)    -> ui/pages/*.py
-  - Status bar (in basso)          -> ui/status_bar.py
-
-Layout generale:
-
-    +-------------+--------------------------------+
-    |             |                                |
-    |   SIDEBAR   |     PAGINA CORRENTE (stack)     |
-    |             |                                |
-    +-------------+--------------------------------+
-    |           STATUS BAR (tutta la larghezza)     |
-    +------------------------------------------------+
-
-La sidebar occupa tutta l'altezza della finestra (incluso lo spazio
-della status bar, secondo la richiesta originale di un frame a sinistra
-distinto), mentre la status bar si estende solo sotto la zona centrale.
+----------------
+Finestra principale: sidebar + stack di pagine.
 """
 
-from PySide6.QtWidgets import (
-    QMainWindow,
-    QWidget,
-    QHBoxLayout,
-    QVBoxLayout,
-    QStackedWidget,
-)
-
-from styles.theme import COLORS, get_main_stylesheet
+from PySide6.QtWidgets import QMainWindow, QWidget, QHBoxLayout, QStackedWidget
+from styles.theme import COLORS
 from ui.sidebar import Sidebar
 from ui.status_bar import StatusBar
-from core.app_state import app_state
-
-from datetime import datetime
-
 from ui.pages.dashboard_page import DashboardPage
 from ui.pages.markets_page import MarketsPage
 from ui.pages.historical_data_page import HistoricalDataPage
@@ -51,101 +22,49 @@ from ui.pages.settings_page import SettingsPage
 
 class MainWindow(QMainWindow):
 
-    def __init__(self):
+    def __init__(self, app_state):
         super().__init__()
-
+        self._app_state = app_state
         self.setWindowTitle("CryptoTrader")
-        self.resize(1280, 800)
-        self.setMinimumSize(960, 600)
+        self.setMinimumSize(1100, 700)
+        self._build_ui()
+        self._sidebar.set_active("dashboard")
 
-        self.setStyleSheet(get_main_stylesheet())
+    def _build_ui(self):
+        self.setStyleSheet(f"background-color: {COLORS['bg_primary']}; color: {COLORS['text_primary']};")
+        central = QWidget()
+        self.setCentralWidget(central)
+        root = QHBoxLayout(central)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
 
-        self._build_layout()
-        self._populate_pages()
+        self._sidebar = Sidebar()
+        self._sidebar.page_requested.connect(self._on_page_requested)
+        root.addWidget(self._sidebar)
 
-        # Mostra la dashboard come pagina iniziale.
-        self._show_page("dashboard")
+        self._stack = QStackedWidget()
+        self._stack.setStyleSheet(f"background-color: {COLORS['bg_primary']};")
+        root.addWidget(self._stack, stretch=1)
 
-    # ------------------------------------------------------------------
-    def _build_layout(self):
-        central_container = QWidget()
-        self.setCentralWidget(central_container)
-
-        root_layout = QHBoxLayout(central_container)
-        root_layout.setContentsMargins(0, 0, 0, 0)
-        root_layout.setSpacing(0)
-
-        # --- Sidebar (sinistra, tutta l'altezza) ---
-        self.sidebar = Sidebar()
-        self.sidebar.page_selected.connect(self._show_page)
-        root_layout.addWidget(self.sidebar)
-
-        # --- Colonna destra: pagina corrente sopra, status bar sotto ---
-        right_column = QWidget()
-        right_layout = QVBoxLayout(right_column)
-        right_layout.setContentsMargins(0, 0, 0, 0)
-        right_layout.setSpacing(0)
-
-        self.page_stack = QStackedWidget()
-        self.page_stack.setStyleSheet(f"background-color: {COLORS['bg_primary']};")
-        right_layout.addWidget(self.page_stack, stretch=1)
-
-        self.status_bar_widget = StatusBar()
-        right_layout.addWidget(self.status_bar_widget)
-
-        root_layout.addWidget(right_column, stretch=1)
-
-    # ------------------------------------------------------------------
-    def _populate_pages(self):
-        """Crea le pagine e le registra nello stack, mantenendo una mappa
-        page_key -> indice nello stack per la navigazione."""
-        self._page_indices = {}
-
-        self.dashboard_page = DashboardPage()
-        self.markets_page = MarketsPage()
-        self.settings_page = SettingsPage()
-
-        pages = [
-            ("dashboard", self.dashboard_page),
-            ("markets", self.markets_page),
+        self._pages = {}
+        for key, page in [
+            ("dashboard",      DashboardPage(app_state=self._app_state)),
+            ("markets",        MarketsPage(app_state=self._app_state)),
             ("historical_data", HistoricalDataPage()),
-            ("analysis", AnalysisPage()),
-            ("models", ModelsPage()),
-            ("strategies", StrategiesPage()),
-            ("backtesting", BacktestingPage()),
-            ("portfolio", PortfolioPage()),
-            ("alerts", AlertsPage()),
-            ("settings", self.settings_page),
-        ]
+            ("analysis",       AnalysisPage()),
+            ("models",         ModelsPage()),
+            ("strategies",     StrategiesPage()),
+            ("backtesting",    BacktestingPage()),
+            ("portfolio",      PortfolioPage(app_state=self._app_state)),
+            ("alerts",         AlertsPage()),
+            ("settings",       SettingsPage()),
+        ]:
+            self._pages[key] = page
+            self._stack.addWidget(page)
 
-        for page_key, page_widget in pages:
-            index = self.page_stack.addWidget(page_widget)
-            self._page_indices[page_key] = index
+        self.setStatusBar(StatusBar(app_state=self._app_state))
 
-        self.dashboard_page.connection_established.connect(self._on_connection_established)
-        self.dashboard_page.connection_lost.connect(self._on_connection_lost)
-
-        # Quando l'utente cambia il toggle "variazione 1h" nelle
-        # Impostazioni, la pagina Mercati aggiorna subito la visibilità
-        # della relativa sezione, senza bisogno di essere ricaricata.
-        self.settings_page.hourly_change_preference_changed.connect(
-            lambda _is_enabled: self.markets_page.refresh_hourly_section_visibility()
-        )
-
-    # ------------------------------------------------------------------
-    def _on_connection_established(self, client, snapshot):
-        app_state.set_connected(client, snapshot)
-
-        self.status_bar_widget.set_connection_status(True)
-        self.status_bar_widget.set_balance(f"{snapshot.total_balance_usdt:.2f} USDT")
-        self.status_bar_widget.set_last_update(datetime.now().strftime("%H:%M:%S"))
-
-    def _on_connection_lost(self):
-        app_state.set_disconnected()
-        self.status_bar_widget.set_connection_status(False)
-
-    # ------------------------------------------------------------------
-    def _show_page(self, page_key: str):
-        index = self._page_indices.get(page_key)
-        if index is not None:
-            self.page_stack.setCurrentIndex(index)
+    def _on_page_requested(self, key: str):
+        if key in self._pages:
+            self._stack.setCurrentWidget(self._pages[key])
+            self._sidebar.set_active(key)
